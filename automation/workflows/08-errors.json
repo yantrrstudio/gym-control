@@ -1,0 +1,261 @@
+{
+  "name": "Yantrr Gym | 08 Error handler",
+  "nodes": [
+    {
+      "id": "5b760334-9a50-573f-8916-fa5d4f085e40",
+      "name": "08 Error handler",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -280,
+        -300
+      ],
+      "parameters": {
+        "content": "## Workflow error handler\nRecords a bounded, sanitized failure summary; queued owner alert uses the shared notification workflow. Live mode requires Telegram credentials.",
+        "width": 430,
+        "height": 220,
+        "color": 5
+      }
+    },
+    {
+      "id": "f14c8be9-6690-5a1b-8ba3-0cb7ca72af4f",
+      "name": "On workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b866c41f-acab-5b3a-b399-495356e3d965",
+      "name": "Sanitize failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        230,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const a=$input.first().json;const d=new Date().toISOString();const raw=String(a.execution?.error?.message??a.trigger?.error?.message??'Workflow failed');const msg=raw.replace(/Bearer\\s+\\S+/gi,'[REDACTED]').replace(/eyJ[A-Za-z0-9_.-]{20,}/g,'[REDACTED]').slice(0,240);const id=String(a.execution?.id??Date.now());const workflow=String(a.workflow?.name??'Unknown');return[{json:{error_id:'err:'+id,created_at:d,workflow,execution_id:id,message:msg,status:'OPEN'}}];"
+      }
+    },
+    {
+      "id": "f3fc41ee-bf4d-5469-99ed-282105fa258a",
+      "name": "Save failure",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        460,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "CONFIGURE_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Errors",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "error_id"
+          ],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        }
+      }
+    },
+    {
+      "id": "16877206-177b-5cb7-800f-6517220b78be",
+      "name": "Prepare owner error alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        690,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const a=$('Sanitize failure').first().json;return [{json:{notification_id:a.error_id,created_at:a.created_at,member_id:'',audience:'owner',message:`Gym workflow failure: ${a.workflow} (execution ${a.execution_id}). Review the Errors tab.`,kind:'error'}}];"
+      }
+    },
+    {
+      "id": "71a4bc29-0417-54a2-94c4-11cbc08aaf87",
+      "name": "Queue error alert",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        920,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "CONFIGURE_NOTIFICATION_WORKFLOW_ID",
+          "mode": "id"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "e3f9568d-0ca9-55fa-9b09-6ef43ba4cb34",
+      "name": "Read error-mail settings",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        690,
+        240
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "CONFIGURE_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Settings",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "190a11a3-d883-50e3-9e7b-cce1f4ddc163",
+      "name": "Prepare configured email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        240
+      ],
+      "parameters": {
+        "jsCode": "const a=$('Sanitize failure').first().json;const settings=Object.fromEntries($input.all().map(x=>[String(x.json.key??''),String(x.json.value??'')]));if(settings.error_email_enabled!=='YES'||!settings.owner_email?.includes('@')||!settings.sender_email?.includes('@'))return [];return[{json:{to:settings.owner_email,from:settings.sender_email,subject:'Gym automation error',text:`Workflow ${a.workflow} failed. Execution ${a.execution_id}. Review the private Errors sheet.`}}];"
+      }
+    },
+    {
+      "id": "2b969162-157e-5894-b6d1-5bcb77571897",
+      "name": "Email owner error alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1150,
+        240
+      ],
+      "parameters": {
+        "fromEmail": "={{ $json.from }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {}
+      },
+      "disabled": true
+    }
+  ],
+  "connections": {
+    "On workflow error": {
+      "main": [
+        [
+          {
+            "node": "Sanitize failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sanitize failure": {
+      "main": [
+        [
+          {
+            "node": "Save failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save failure": {
+      "main": [
+        [
+          {
+            "node": "Prepare owner error alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Read error-mail settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare owner error alert": {
+      "main": [
+        [
+          {
+            "node": "Queue error alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read error-mail settings": {
+      "main": [
+        [
+          {
+            "node": "Prepare configured email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare configured email": {
+      "main": [
+        [
+          {
+            "node": "Email owner error alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "active": false
+}

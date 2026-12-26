@@ -1,0 +1,246 @@
+{
+  "name": "Yantrr Gym | 05 Pending payment follow-up",
+  "nodes": [
+    {
+      "id": "f29c1277-a5dc-5fe9-b7de-6163f3b8a722",
+      "name": "05 Pending payments",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -280,
+        -300
+      ],
+      "parameters": {
+        "content": "## 5 — Pending payment follow-up\nEvery three days at 11 AM IST. Only opted-in members with outstanding balance. Maximum three queued follow-ups; then flag personal-call review.",
+        "width": 430,
+        "height": 220,
+        "color": 5
+      }
+    },
+    {
+      "id": "6eabaf8d-5446-5d52-bb99-58048a3b7deb",
+      "name": "Every 3 days 11 AM IST",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 3,
+              "triggerAtHour": 11,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a1337b48-771a-5197-8658-f6c06259f1c4",
+      "name": "Read Members",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "CONFIGURE_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Members",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "12e90b2e-cb1e-5d8b-98eb-ac7a67bb3623",
+      "name": "Plan pending follow-ups",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Original business logic for Yantrr Gym CRM. Currency arithmetic in paise.\nconst DAY = 86400000;\nconst s = x => String(x ?? '').trim();\nconst yn = x => /^(yes|true|1)$/i.test(s(x));\nconst today = (date = new Date()) => { const p = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date); const q=Object.fromEntries(p.map(v=>[v.type,v.value]));return `${q.year}-${q.month}-${q.day}`; };\nfunction validDate(x){const v=s(x);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(v)||!Number.isFinite(Date.parse(v+'T00:00:00Z'))||new Date(v+'T00:00:00Z').toISOString().slice(0,10)!==v)throw Error('Invalid date (use YYYY-MM-DD)');return v;}\nfunction addDays(x,d){return new Date(Date.parse(validDate(x)+'T00:00:00Z')+d*DAY).toISOString().slice(0,10);}\nfunction daysBetween(a,b){return Math.round((Date.parse(validDate(b)+'T00:00:00Z')-Date.parse(validDate(a)+'T00:00:00Z'))/DAY);}\nfunction paise(v){let x=Number(s(v).replace(/,/g,''));if(!Number.isFinite(x)||x<0||x>1e8)throw Error('Invalid INR amount');return Math.round(x*100);}\nconst rupees = n => Math.round(n)/100;\nfunction phone(raw){let n=s(raw).replace(/\\D/g,'');if(n.length===10)n='91'+n;if(n.length<10||n.length>15)throw Error('Invalid international phone');return '+'+n;}\nfunction safePhone(raw){try{return phone(raw)}catch{return '';}}\nfunction status(end,balance,d){const days=daysBetween(d,end);return (days<0?'Expired':days<=7?'Expiring Soon':'Active')+(balance>0?' · Payment Pending':'');}\nfunction planById(plans,id){const p=plans.find(a=>s(a.plan_id)===s(id)&&yn(a.active));if(!p)throw Error('Active membership plan not found');const duration=Number(p.duration_days),price=paise(p.price_inr);if(!Number.isInteger(duration)||duration<1||duration>730||price<1)throw Error('Plan needs valid duration and price');return{...p,duration,price};}\nfunction fmt(v){return '₹'+rupees(v).toFixed(2)}\nfunction rowOf(x){return x?.json??x??{}};\nconst clean = (list,field) => (list||[]).map(rowOf).filter(x=>s(x[field]));\nfunction cfg(list){return Object.fromEntries(clean(list,'key').map(x=>[s(x.key),s(x.value)]));}\nconst notify=(id,kind,member,audience,message,d)=>({notification_id:id,created_at:d,member_id:member?.member_id||'',audience,phone:audience==='member'?member.phone||'':'',message,kind,status:'QUEUED'});\nfunction createRegistration(form,plans,members,payments,d,id){const full=s(form['Full name']??form.full_name);const tel=phone(form['WhatsApp phone']??form.phone);const pid=s(form['Membership plan']??form.plan_id);const start=validDate(form['Start date']??form.start_date??d);if(!full||full.length>120)throw Error('Member name required');if(members.some(m=>safePhone(m.phone)===tel))throw Error('Phone already registered. Review existing member instead.');const plan=planById(plans,pid);const amount=paise(form['Amount received (INR)']??form.paid_inr??0);const method=s(form['Payment method']??form.method??'Unpaid');const txn=s(form['Transaction reference']??form.transaction_id);if(amount>plan.price)throw Error('Registration payment exceeds plan price; review separately.');if(amount>0&&!['UPI','Card','Cash','Bank Transfer'].includes(method))throw Error('Choose a paid payment method');if(amount>0&&method!=='Cash'&&!txn)throw Error('Transaction reference required');if(txn&&payments.some(p=>s(p.transaction_id)===txn))throw Error('Transaction reference already recorded');const end=addDays(start,plan.duration-1),balance=plan.price-amount;const yes=yn(form['Permission to send membership reminders']??form.consent);const m={member_id:id,full_name:full,phone:tel,plan_id:plan.plan_id,start_date:start,end_date:end,joined_date:d,cycle_id:`${id}:${start}`,plan_price_inr:rupees(plan.price),paid_inr:rupees(amount),balance_inr:rupees(balance),status:status(end,balance,d),reminder_stage:'',last_reminder_date:'',pending_count:0,last_pending_date:'',needs_call:'NO',consent:yes?'YES':'NO',last_updated:d};const p=amount?{transaction_id:txn||`${id}:registration`,member_id:id,cycle_id:m.cycle_id,payment_date:d,amount_inr:rupees(amount),method,source:'owner registration',event_id:'',status:'CAPTURED',purpose:'new membership',phone:tel,notes:'Owner recorded payment'}:null;const owner=notify(`${id}:new:owner`,'registration',m,'owner',`New member ${full} (${id}), ${plan.plan_name}. Received ${fmt(amount)}; outstanding ${fmt(balance)}. Ends ${end}.`,d);const member=notify(`${id}:new:member`,'registration',m,'member',`Welcome ${full}! Your ${plan.plan_name} membership runs ${start} to ${end}. Paid ${fmt(amount)}; balance ${fmt(balance)}.`,d);return {member:m,payment:p,notifications:yes?[owner,member]:[owner]};}\nfunction paidFor(m,payments){const seen=new Set();let total=0;for(const p of payments){if(s(p.member_id)!==s(m.member_id)||s(p.cycle_id)!==s(m.cycle_id)||s(p.status)!=='CAPTURED'||!s(p.transaction_id)||seen.has(s(p.transaction_id)))continue;seen.add(s(p.transaction_id));total+=paise(p.amount_inr);}return total;}\nfunction projectMembers(members,payments,d){return members.flatMap(m=>{try{const paid=paidFor(m,payments),balance=Math.max(0,paise(m.plan_price_inr)-paid),next=status(m.end_date,balance,d);if(next===s(m.status)&&paid===paise(m.paid_inr)&&balance===paise(m.balance_inr))return[];const p={member_id:m.member_id,status:next,paid_inr:rupees(paid),balance_inr:rupees(balance),last_updated:d};if(balance===0)Object.assign(p,{pending_count:0,last_pending_date:'',needs_call:'NO'});return[p]}catch{return[]}});}\nconst renewalStages={7:'SOFT_7',2:'MAIN_2',0:'EXPIRY_TODAY', '-3':'FINAL_AFTER_3'};\nfunction planRenewal(members,d){return members.flatMap(m=>{if(!yn(m.consent)||!safePhone(m.phone))return[];let days;try{days=daysBetween(d,m.end_date)}catch{return[]};const stage=renewalStages[days];if(!stage||s(m.reminder_stage)===stage)return[];let note=days>0?`Your gym membership expires in ${days} days (${m.end_date}).`:days===0?'Your gym membership expires today.':'Your gym membership expired 3 days ago.';const message=`Hi ${m.full_name}, ${note} Please contact the gym to renew if you'd like to continue.`;return[{update:{member_id:m.member_id,reminder_stage:stage,last_reminder_date:d,last_updated:d},notification:notify(`${m.member_id}:${m.cycle_id}:${stage}`,'renewal',m,'member',message,d)}]});}\nfunction planPending(members,d){return members.flatMap(m=>{let balance;try{balance=paise(m.balance_inr)}catch{return[]};const c=Math.max(0,Number(m.pending_count)||0);if(!balance||!yn(m.consent)||!safePhone(m.phone)||c>=3)return[];if(s(m.last_pending_date)){try{if(daysBetween(m.last_pending_date,d)<3)return[]}catch{return[]}}const count=c+1;return[{update:{member_id:m.member_id,pending_count:count,last_pending_date:d,needs_call:count>=3?'YES':'NO',last_updated:d},notification:notify(`${m.member_id}:${m.cycle_id}:dues:${count}`,'pending_payment',m,'member',`Hi ${m.full_name}, your gym balance is ${fmt(balance)}. Please contact the gym to settle it. ${count===3?'This is our final automated reminder.':''}`,d)}]});}\nfunction planPayment(event,members,plans,payments,d){const tid=s(event.id);if(!tid||!/^pay_[A-Za-z0-9_-]+$/.test(tid))throw Error('Invalid payment ID');if(payments.some(p=>s(p.transaction_id)===tid||s(event.event_id)&&s(p.event_id)===s(event.event_id)))return{status:'DUPLICATE',payment:null,member:null,notifications:[]};const amount=Number(event.amount);if(!Number.isSafeInteger(amount)||amount<=0||event.currency!=='INR'||event.status!=='captured'||event.captured!==true)throw Error('Only captured INR payments are accepted');const tel=safePhone(event.contact);const notes=event.notes||{};const matches=members.filter(m=>notes.member_id?s(m.member_id)===s(notes.member_id):tel&&safePhone(m.phone)===tel);const m=matches.length===1?matches[0]:null;let reason='',newMember=null,cycle=m?.cycle_id||'',purpose='dues';if(!m)reason='Unmatched or ambiguous member';else if(notes.member_id&&tel&&safePhone(m.phone)!==tel)reason='Member reference and phone conflict';else{const previousPaid=paidFor(m,payments),price=paise(m.plan_price_inr),balance=Math.max(0,price-previousPaid);if(s(notes.purpose)==='renewal'){if(balance!==0)reason='Outstanding previous cycle; review renewal';else{const plan=planById(plans,notes.plan_id||m.plan_id);if(amount!==plan.price)reason='Renewal amount does not match plan price';else{const start=daysBetween(d,m.end_date)>=0?addDays(m.end_date,1):d;const end=addDays(start,plan.duration-1);cycle=`${m.member_id}:${start}`;purpose='renewal';newMember={member_id:m.member_id,plan_id:plan.plan_id,start_date:start,end_date:end,cycle_id:cycle,plan_price_inr:rupees(plan.price),paid_inr:rupees(amount),balance_inr:0,status:status(end,0,d),reminder_stage:'',last_reminder_date:'',pending_count:0,last_pending_date:'',needs_call:'NO',last_updated:d};}}}else if(balance===0||amount>balance)reason='No outstanding balance or excess payment; owner review required';else{const paid=previousPaid+amount,remaining=price-paid;newMember={member_id:m.member_id,paid_inr:rupees(paid),balance_inr:rupees(remaining),status:status(m.end_date,remaining,d),last_updated:d};if(!remaining)Object.assign(newMember,{pending_count:0,last_pending_date:'',needs_call:'NO'});}}const ledger={transaction_id:tid,member_id:m?.member_id||'',cycle_id:cycle,payment_date:d,amount_inr:rupees(amount),method:s(event.method)||'Razorpay',source:'Razorpay',event_id:s(event.event_id),status:reason?'REVIEW':'CAPTURED',purpose,phone:tel,notes:reason||'Verified payment event'};const owner=notify(`${tid}:owner`,'payment',m,'owner',reason?`Payment needs review: ${tid}, ${fmt(amount)}. ${reason}.`:`Payment ${tid} received: ${fmt(amount)} from ${m.full_name} (${m.member_id}). Balance ${fmt(paise(newMember.balance_inr))}.`,d);const n=[owner];if(newMember&&yn(m.consent))n.push(notify(`${tid}:member`,'receipt',m,'member',`Hi ${m.full_name}, payment ${fmt(amount)} received. Receipt reference ${tid}. Remaining balance ${fmt(paise(newMember.balance_inr))}. Thank you!`,d));return {status:reason?'REVIEW':'CAPTURED',payment:ledger,member:newMember,notifications:n};}\nfunction dailyReport(members,payments,d){let active=0,expiring=0,expired=0,due=0,joins=0,calls=0,collection=0;const yesterday=addDays(d,-1);for(const m of members){try{const days=daysBetween(d,m.end_date);if(days<0)expired++;else if(days<=7)expiring++;else active++;due+=Math.max(0,paise(m.balance_inr));if(s(m.joined_date)===yesterday)joins++;if(yn(m.needs_call))calls++;}catch{}}const seen=new Set();for(const p of payments){if(s(p.payment_date)!==yesterday||s(p.status)!=='CAPTURED'||!s(p.transaction_id)||seen.has(s(p.transaction_id)))continue;seen.add(s(p.transaction_id));collection+=paise(p.amount_inr)}const row={report_date:d,total_members:members.length,active,expiring_soon:expiring,expired,yesterday_collection_inr:rupees(collection),pending_dues_inr:rupees(due),new_joins:joins,needs_call:calls,report_message:`Gym daily report • ${d}\\nMembers: ${members.length}\\nActive: ${active} | Expiring soon: ${expiring} | Expired: ${expired}\\nYesterday's collection: ${fmt(collection)}\\nOutstanding dues: ${fmt(due)}\\nNew joins yesterday: ${joins} | Needs call: ${calls}`};return{row,notification:notify(`report:${d}`,'daily_report',null,'owner',row.report_message,d)};}\n\nreturn planPending(clean($input.all(),'member_id'),today()).map(json=>({json}));"
+      }
+    },
+    {
+      "id": "408dd7e1-dff2-5424-9841-6439f5e7cd02",
+      "name": "Prepare follow-up alerts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const items=$(\"Plan pending follow-ups\").all().map(x=>x.json);\nreturn items.map(a=>({json:a.notification}));"
+      }
+    },
+    {
+      "id": "0a1ff7d1-f45a-5cfd-a7db-64c8a56ebc8a",
+      "name": "Queue follow-up messages",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "CONFIGURE_NOTIFICATION_WORKFLOW_ID",
+          "mode": "id"
+        },
+        "mode": "once",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "01294557-ba92-5073-b00e-acc25d2d5b43",
+      "name": "Update follow-up counters",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const items=$(\"Plan pending follow-ups\").all().map(x=>x.json);\nreturn items.map(a=>({json:a.update}));"
+      }
+    },
+    {
+      "id": "bfaf82d8-4046-524e-9c53-a91a666f9c4b",
+      "name": "Save pending reminder count",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "CONFIGURE_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Members",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "member_id"
+          ],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 3 days 11 AM IST": {
+      "main": [
+        [
+          {
+            "node": "Read Members",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Members": {
+      "main": [
+        [
+          {
+            "node": "Plan pending follow-ups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan pending follow-ups": {
+      "main": [
+        [
+          {
+            "node": "Prepare follow-up alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare follow-up alerts": {
+      "main": [
+        [
+          {
+            "node": "Queue follow-up messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Queue follow-up messages": {
+      "main": [
+        [
+          {
+            "node": "Update follow-up counters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update follow-up counters": {
+      "main": [
+        [
+          {
+            "node": "Save pending reminder count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  },
+  "active": false
+}

@@ -1,0 +1,5 @@
+plan_id,plan_name,duration_days,price_inr,active
+P30,1 Month,30,1000,YES
+P90,3 Months,90,2700,YES
+P180,6 Months,180,5000,YES
+P365,1 Year,365,9000,YES

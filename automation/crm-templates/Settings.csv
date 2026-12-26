@@ -1,0 +1,12 @@
+key,value
+gym_name,Demo Gym
+mode,REVIEW
+owner_chat_id,
+renewal_payment_url,
+default_country_code,91
+plan_prices,SAMPLE ONLY
+timezone,Asia/Kolkata
+payment_mode,TEST
+owner_email,
+error_email_enabled,NO
+sender_email,

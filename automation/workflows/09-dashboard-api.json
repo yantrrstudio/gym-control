@@ -1,0 +1,345 @@
+{
+  "name": "Yantrr Gym | 09 Private dashboard read API",
+  "nodes": [
+    {
+      "id": "9329af3d-407a-5279-adfe-fa4ea0c61f1e",
+      "name": "Dashboard backend",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -280,
+        -300
+      ],
+      "parameters": {
+        "content": "## 09 — Read-only dashboard API\nAuthenticated GET only, returns CRM snapshot; no secrets, settings, or mutations. Keep the authentication credential scoped to this endpoint. Inactive until Google Sheets credential is connected and owner approves activation.",
+        "width": 430,
+        "height": 220,
+        "color": 5
+      }
+    },
+    {
+      "id": "913d7a8d-8223-5e05-92cf-c71234991ce6",
+      "name": "Private dashboard GET",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "gym-control-template-dashboard",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "https://your-dashboard.example.com"
+        }
+      },
+      "webhookId": "25960aac-6002-5e0e-99fc-a2f9f2055282"
+    },
+    {
+      "id": "fc9b826f-d463-5186-a912-83356e8520cc",
+      "name": "Read Members",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "CONFIGURE_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Members",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "f7a4f1b0-f425-5804-824a-1c4cff7d0431",
+      "name": "Read Payments",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "CONFIGURE_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Payments",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "f0d0dfa6-6513-5bad-b0c1-0f8b5199fb90",
+      "name": "Read Plans",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "CONFIGURE_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Plans",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "7a80c6df-380c-5add-9a70-95f56b174c91",
+      "name": "Read Outbox",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "CONFIGURE_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Outbox",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "2d73c0ca-48b0-5787-9146-9c4f1a710863",
+      "name": "Read Reports",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "CONFIGURE_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Reports",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "d9812f76-1aa4-5efa-8a14-56895c878cf8",
+      "name": "Read Errors",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "CONFIGURE_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Errors",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "id": "6171ba51-88d6-5b8d-801d-62b216956215",
+      "name": "Build private CRM snapshot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const clean=(list,key)=>list.map(x=>x.json).filter(x=>String(x[key]??'').trim()).map(x=>{const {row_number,...record}=x;return record});const payload={updated_at:new Date().toISOString()};payload.members=clean($('Read Members').all(),'member_id');\npayload.payments=clean($('Read Payments').all(),'transaction_id');\npayload.plans=clean($('Read Plans').all(),'plan_id');\npayload.outbox=clean($('Read Outbox').all(),'notification_id');\npayload.reports=clean($('Read Reports').all(),'report_date');\npayload.errors=clean($('Read Errors').all(),'error_id');\nreturn[{json:payload}];"
+      }
+    },
+    {
+      "id": "205dfd56-1417-571b-ab22-11f29d2e788c",
+      "name": "Return dashboard JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1760,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "private, no-store"
+              },
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Private dashboard GET": {
+      "main": [
+        [
+          {
+            "node": "Read Members",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Members": {
+      "main": [
+        [
+          {
+            "node": "Read Payments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Payments": {
+      "main": [
+        [
+          {
+            "node": "Read Plans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Plans": {
+      "main": [
+        [
+          {
+            "node": "Read Outbox",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Outbox": {
+      "main": [
+        [
+          {
+            "node": "Read Reports",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Reports": {
+      "main": [
+        [
+          {
+            "node": "Read Errors",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Errors": {
+      "main": [
+        [
+          {
+            "node": "Build private CRM snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build private CRM snapshot": {
+      "main": [
+        [
+          {
+            "node": "Return dashboard JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "active": false
+}

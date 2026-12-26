@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+dashboard/worker/index.js
+*.log
+*.sqlite*
+*.db
+credentials*
+*.pem
+*.key
