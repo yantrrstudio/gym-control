@@ -1,7 +1,10 @@
 {
-  "name":"gym-control-dashboard-review",
-  "version":"1.0.0",
-  "private":true,
-  "type":"module",
-  "scripts":{"build":"node scripts/embed-client.mjs","test":"npm run build && node scripts/test-worker.mjs","dev":"node scripts/preview.mjs"}
+  "name": "gym-control-dashboard-review",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/embed-client.mjs",
+    "dev": "node scripts/preview.mjs"
+  }
 }

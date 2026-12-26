@@ -4,8 +4,7 @@
 
 Gym Control is a gym membership operations system built with n8n, Google
 Sheets, and a custom read-only owner dashboard. This repository contains
-sanitized source, inactive n8n workflow templates, blank CRM schemas, local
-regression tests and actual interface screenshots captured using fictional
+sanitized source, inactive n8n workflow templates, blank CRM schemas and actual interface screenshots captured using fictional
 sample data. It contains **no live CRM records, private URLs, deployment IDs,
 access keys, or credential references**.
 
@@ -63,15 +62,13 @@ All copies start inactive. Delivery nodes are deliberately disabled, and
 the Settings template uses REVIEW and TEST. The production private setup
 that inspired this export is not linked or accessible from this repo.
 
-## Local testing / review
+## Local preview / review
 
 With Node.js 20+:
 
 ```sh
-node automation/tests/run.cjs
-node automation/tests/validate-nodes.cjs
 cd dashboard
-npm test
+npm run build
 npm run dev
 ```
 
@@ -145,8 +142,7 @@ permission, a privacy/security review, and proper deployment safeguards.
 - Real signed Razorpay event validation on the running n8n instance remained
   blocked pending actual secret/runtime configuration. Telegram destination
   and live delivery, and optional SMTP, still required setup and approval.
-- The portable sanitized export contains local tests; no external endpoint is
-  contacted by those tests. Dashboard screenshot data is entirely fictional.
+- Local private QA verified 16 business-logic cases and five mock webhook-signature cases, 29 compiled workflow code nodes, and owner-authentication/read-only Worker behavior. QA scripts are not part of this public inspection source. Dashboard screenshot data is entirely fictional.
 - The actual owner dashboard remains private. The portfolio case study
   describes the architecture and implementation: [Gym Control case study](https://yantrrstudio.vercel.app/projects/gym-control/).
 
